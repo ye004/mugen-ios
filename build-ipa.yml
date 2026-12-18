@@ -1,0 +1,58 @@
+name: Build Ikemen GO IPA
+
+on: workflow_dispatch
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 120
+    steps:
+      - name: Checkout Ikemen-GO
+        uses: actions/checkout@v4
+        with:
+          repository: ikemen-engine/Ikemen-GO
+          ref: master
+
+      - name: Select Xcode
+        run: |
+          ls /Applications | grep -i xcode || true
+          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -n1)"
+          xcodebuild -version
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.27"
+          check-latest: true
+
+      - name: Install deps
+        run: brew install pkg-config git nasm
+
+      - name: Build iOS IPA
+        env:
+          IOS_APP_REPO: https://github.com/Jesuszilla/ikemen-ios.git
+          IOS_APP_REF: main
+        run: ./build/build.sh iOS
+
+      - name: Enable Files app access
+        run: |
+          cd bin
+          rm -rf work && mkdir work && cd work
+          unzip -q ../ikemen-go.ipa
+          APP=$(ls -d Payload/*.app)
+          P="$APP/Info.plist"
+          for k in UIFileSharingEnabled LSSupportsOpeningDocumentsInPlace; do
+            /usr/libexec/PlistBuddy -c "Delete :$k" "$P" 2>/dev/null || true
+            /usr/libexec/PlistBuddy -c "Add :$k bool true" "$P"
+          done
+          zip -qry ../ikemen-go-files.ipa Payload
+          cd .. && rm -rf work
+          ls -lh *.ipa
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: ikemen-go-ipa
+          path: |
+            bin/ikemen-go.ipa
+            bin/ikemen-go-files.ipa
