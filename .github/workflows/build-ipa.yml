@@ -11,8 +11,6 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: ikemen-engine/Ikemen-GO
-          ref: master
-
       - name: Select Xcode
         run: |
           ls /Applications | grep -i xcode || true
